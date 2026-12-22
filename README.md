@@ -1,9 +1,9 @@
-# Task API — CI/CD Labs
+﻿# Task API â€” CI/CD Labs
 
 A small Flask task-management API used as the application for the **AI-Driven Software
 Development CI/CD Labs (GitHub Actions)**.
 
-**Student:** Muhammad Wahib Ali — Roll No. 45438
+**Student:** Muhammad Wahib Ali â€” Roll No. 45438
 
 ## Endpoints
 
@@ -44,4 +44,4 @@ Environment variables:
 
 ## Roadmap
 
-- Next: add due dates and task reminders to the Task API.
+- Next: add labels, due dates and reminders to the Task API (v2).
