@@ -41,3 +41,7 @@ Environment variables:
 | `APP_API_KEY` | empty (auth off) | If set, write endpoints require `X-API-Key` |
 | `APP_VERSION` | `dev` | Value reported by `/version` |
 | `SEED_TASKS` | `0` | Number of sample tasks created at startup (used by load tests) |
+
+## Roadmap
+
+- Next: add labels, due dates and reminders to the Task API (v2).
