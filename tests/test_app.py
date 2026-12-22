@@ -336,6 +336,32 @@ def test_stats_counts_seeded_tasks(seeded_client):
     assert isinstance(stats["weighted_score"], int)
 
 
+def test_stats_exact_values_for_seeded_tasks(seeded_client):
+    """Golden values: catches a mutation that breaks the scoring calculation."""
+    res = seeded_client.get("/tasks/stats")
+    assert res.status_code == 200
+    assert res.get_json() == {
+        "total": 5,
+        "done": 2,
+        "open": 3,
+        "by_priority": {"low": 2, "medium": 2, "high": 1},
+        "weighted_score": 34,
+    }
+
+
+def test_stats_changes_after_creating_and_deleting_tasks(client):
+    first = client.get("/tasks/stats").get_json()
+    task_id = make_task(client, priority="high").get_json()["id"]
+    second = client.get("/tasks/stats").get_json()
+    assert second["total"] == first["total"] + 1
+    assert second["open"] == first["open"] + 1
+    assert second["by_priority"]["high"] == first["by_priority"]["high"] + 1
+    assert second["weighted_score"] != first["weighted_score"]
+    client.delete(f"/tasks/{task_id}")
+    third = client.get("/tasks/stats").get_json()
+    assert third == first
+
+
 def test_reset_store_is_clean_between_tests():
     task_app.reset_store(seed=0)
     assert task_app.list_task_records() == []
