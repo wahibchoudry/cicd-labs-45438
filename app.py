@@ -204,6 +204,15 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
         task = create_task_record({"title": title, "priority": priority, "done": done})
         return jsonify(task), 201
 
+    @app.get("/tasks/search")
+    def search_tasks():
+        query = (request.args.get("q") or "").strip()
+        if not query:
+            return jsonify({"error": "query parameter q is required"}), 400
+        needle = query.lower()
+        matches = [t for t in list_task_records() if needle in t["title"].lower()]
+        return jsonify({"count": len(matches), "tasks": matches, "query": query})
+
     @app.get("/tasks/<int:task_id>")
     def get_task(task_id: int):
         task = get_task_record(task_id)
