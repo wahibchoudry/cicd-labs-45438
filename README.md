@@ -16,6 +16,7 @@ Development CI/CD Labs (GitHub Actions)**.
 | GET | `/tasks/<id>` | Get one task |
 | PATCH | `/tasks/<id>` | Update title, priority or done |
 | DELETE | `/tasks/<id>` | Delete a task |
+| GET | `/tasks/search?q=...` | Case-insensitive title search |
 | GET | `/tasks/stats` | Aggregate statistics |
 
 Write endpoints require the `X-API-Key` header only when the `APP_API_KEY` environment
