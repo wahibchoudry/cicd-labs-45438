@@ -54,8 +54,13 @@ pytest
 [![CI](https://github.com/wahibchoudry/cicd-labs-45438/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wahibchoudry/cicd-labs-45438/actions/workflows/ci.yml)
 
 The CI workflow in `.github/workflows/ci.yml` runs on every push to `main` and every pull
-request targeting `main`. It checks out the code, installs dependencies, runs the linter
-and formatter check, and runs the unit tests.
+request targeting `main`. It has three jobs:
+
+- `lint` — ruff lint and formatting check on Python 3.12.
+- `test (3.11)` and `test (3.12)` — a matrix that installs dependencies with pip caching and
+  runs `pytest --cov=app --cov-fail-under=80`. Each job uploads its `coverage.xml` as an artifact.
+- `coverage summary` — runs only after all test jobs pass, downloads both coverage artifacts
+  and prints the coverage rates.
 
 ## Roadmap
 - Next: add labels, due dates and reminders to the Task API.
