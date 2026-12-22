@@ -181,7 +181,14 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
 
     @app.get("/tasks")
     def list_tasks():
+        priority = request.args.get("priority")
+        if priority is not None:
+            priority, error = _validate_priority(priority)
+            if error:
+                return jsonify({"error": error}), 400
         tasks = list_task_records()
+        if priority is not None:
+            tasks = [t for t in tasks if t["priority"] == priority]
         return jsonify({"count": len(tasks), "tasks": tasks})
 
     @app.post("/tasks")
