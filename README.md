@@ -42,5 +42,20 @@ Environment variables:
 | `APP_VERSION` | `dev` | Value reported by `/version` |
 | `SEED_TASKS` | `0` | Number of sample tasks created at startup (used by load tests) |
 
+## Tests and code quality
+
+```bash
+pip install -r requirements-dev.txt
+ruff check .
+ruff format --check .
+pytest
+```
+
+[![CI](https://github.com/wahibchoudry/cicd-labs-45438/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wahibchoudry/cicd-labs-45438/actions/workflows/ci.yml)
+
+The CI workflow in `.github/workflows/ci.yml` runs on every push to `main` and every pull
+request targeting `main`. It checks out the code, installs dependencies, runs the linter
+and formatter check, and runs the unit tests.
+
 ## Roadmap
 - Next: add labels, due dates and reminders to the Task API.
