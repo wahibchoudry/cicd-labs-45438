@@ -42,6 +42,26 @@ Environment variables:
 | `APP_VERSION` | `dev` | Value reported by `/version` |
 | `SEED_TASKS` | `0` | Number of sample tasks created at startup (used by load tests) |
 
+## Run with Docker
+
+```bash
+docker build -t task-api:local --build-arg APP_VERSION=dev .
+docker run --rm -p 8000:8000 -e APP_API_KEY=local-secret task-api:local
+curl http://127.0.0.1:8000/health
+```
+
+The image is based on `python:3.12-slim`. Dependencies are installed before `app.py` is
+copied, so editing source code reuses the cached dependency layer. The container runs as
+the non-root user `appuser` (uid 10001) and has a `HEALTHCHECK` on `/health`.
+
+`latest` and `<commit-sha>` images are published to GitHub Container Registry by
+`.github/workflows/publish.yml` on every push to `main`:
+
+```bash
+docker pull ghcr.io/wahibchoudry/cicd-labs-45438:latest
+docker run --rm -p 8000:8000 ghcr.io/wahibchoudry/cicd-labs-45438:latest
+```
+
 ## Tests and code quality
 
 ```bash
