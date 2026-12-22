@@ -87,6 +87,33 @@ runs the 30-second baseline, stepped stress test (10/25/50/100 VUs), spike test 
 4-minute soak test against the Docker container. It is not triggered automatically because
 heavy load tests should not run on every push.
 
+## Secrets, environments and deployment
+
+- `APP_API_KEY` is read from an environment variable; when it is set, write endpoints
+  (`POST`, `PATCH`, `DELETE`) require the `X-API-Key` header. Local example:
+
+  ```powershell
+  $env:APP_API_KEY = "local-secret"
+  python app.py
+  ```
+
+- Repository secret `DEMO_SECRET` and repository variable `APP_ENV_NAME` are used in the
+  deploy workflow to show that secrets are masked as `***` in logs while variables are
+  shown as plain text.
+- Two environments exist: `staging` and `production`. Each has its own `APP_API_KEY`
+  secret (same name, different value) and `APP_ENV` variable. `production` requires a
+  reviewer approval before any job can run.
+- `.github/workflows/deploy.yml` runs after **Publish Docker image** succeeds on `main`
+  (or manually via `workflow_dispatch` with an `image_tag`). It deploys to `staging`
+  automatically, then `deploy-production` waits for approval. Each deploy pulls the
+  GHCR image, starts the container with `APP_API_KEY`, `APP_ENV` and `APP_VERSION`, and
+  runs smoke tests against `/health`, `/version` (must equal the image tag), `POST /tasks`
+  without a key (401) and with the secret key (201).
+- Rollback: run the Deploy workflow manually with `image_tag` set to the full commit SHA
+  of the previous working image.
+- Secret scan: `python scripts/scan_secrets.py` checks the working tree and full git
+  history for common credential patterns.
+
 ## Tests and code quality
 
 ```bash

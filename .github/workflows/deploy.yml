@@ -1,0 +1,161 @@
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: ["Publish Docker image"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Image tag to deploy (full commit SHA, for a rollback). Leave empty for the latest main commit."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  packages: read
+  actions: read
+
+env:
+  IMAGE_NAME: ghcr.io/wahibchoudry/cicd-labs-45438
+
+jobs:
+  deploy-staging:
+    name: deploy to staging
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: https://staging.task-api.example
+    env:
+      APP_ENV: ${{ vars.APP_ENV }}
+      IMAGE_TAG: ${{ github.event.inputs.image_tag || github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Show repository variable and masked secret
+        env:
+          DEMO_SECRET: ${{ secrets.DEMO_SECRET }}
+          REPO_VAR: ${{ vars.APP_ENV_NAME }}
+        run: |
+          echo "Repository variable APP_ENV_NAME=$REPO_VAR"
+          echo "DEMO_SECRET=$DEMO_SECRET"
+          echo "A value shown as *** is masked automatically by GitHub."
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull published image
+        run: docker pull "$IMAGE_NAME:$IMAGE_TAG"
+
+      - name: Start staging container with environment secret
+        env:
+          APP_API_KEY: ${{ secrets.APP_API_KEY }}
+        run: docker run -d --name task-api-staging -p 8000:8000 -e APP_API_KEY="$APP_API_KEY" -e APP_ENV="$APP_ENV" -e APP_VERSION="$IMAGE_TAG" "$IMAGE_NAME:$IMAGE_TAG"
+
+      - name: Smoke test staging
+        env:
+          APP_API_KEY: ${{ secrets.APP_API_KEY }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8000/health > health.json; then break; fi
+            sleep 1
+          done
+          cat health.json; echo
+          python - <<'PY'
+          import json, os
+          health = json.load(open("health.json"))
+          assert health["status"] == "ok", health
+          assert health["environment"] == os.environ["APP_ENV"], health
+          assert health["api_key_configured"] is True, health
+          print("health check OK for environment", health["environment"])
+          PY
+          curl -fsS http://127.0.0.1:8000/version > version.json
+          cat version.json; echo
+          python - <<'PY'
+          import json, os
+          version = json.load(open("version.json"))
+          assert version["version"] == os.environ["IMAGE_TAG"], version
+          print("version check OK:", version["version"])
+          PY
+          CODE_NO_KEY=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" -d '{"title":"smoke"}' http://127.0.0.1:8000/tasks)
+          test "$CODE_NO_KEY" = "401"
+          echo "POST /tasks without key returned 401 as expected"
+          CODE_WITH_KEY=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" -H "X-API-Key: $APP_API_KEY" -d '{"title":"smoke test"}' http://127.0.0.1:8000/tasks)
+          test "$CODE_WITH_KEY" = "201"
+          echo "POST /tasks with secret key returned 201 as expected"
+          docker ps --filter name=task-api-staging
+          echo "STAGING SMOKE TESTS PASSED"
+
+      - name: Stop staging container
+        if: always()
+        run: docker rm -f task-api-staging || true
+
+  deploy-production:
+    name: deploy to production
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://task-api.example
+    env:
+      APP_ENV: ${{ vars.APP_ENV }}
+      IMAGE_TAG: ${{ github.event.inputs.image_tag || github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull published image
+        run: docker pull "$IMAGE_NAME:$IMAGE_TAG"
+
+      - name: Start production container with environment secret
+        env:
+          APP_API_KEY: ${{ secrets.APP_API_KEY }}
+        run: docker run -d --name task-api-production -p 8000:8000 -e APP_API_KEY="$APP_API_KEY" -e APP_ENV="$APP_ENV" -e APP_VERSION="$IMAGE_TAG" "$IMAGE_NAME:$IMAGE_TAG"
+
+      - name: Smoke test production
+        env:
+          APP_API_KEY: ${{ secrets.APP_API_KEY }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8000/health > health.json; then break; fi
+            sleep 1
+          done
+          cat health.json; echo
+          python - <<'PY'
+          import json, os
+          health = json.load(open("health.json"))
+          assert health["status"] == "ok", health
+          assert health["environment"] == os.environ["APP_ENV"], health
+          assert health["api_key_configured"] is True, health
+          print("health check OK for environment", health["environment"])
+          PY
+          curl -fsS http://127.0.0.1:8000/version > version.json
+          cat version.json; echo
+          python - <<'PY'
+          import json, os
+          version = json.load(open("version.json"))
+          assert version["version"] == os.environ["IMAGE_TAG"], version
+          print("version check OK:", version["version"])
+          PY
+          CODE_NO_KEY=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" -d '{"title":"smoke"}' http://127.0.0.1:8000/tasks)
+          test "$CODE_NO_KEY" = "401"
+          echo "POST /tasks without key returned 401 as expected"
+          CODE_WITH_KEY=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" -H "X-API-Key: $APP_API_KEY" -d '{"title":"smoke test"}' http://127.0.0.1:8000/tasks)
+          test "$CODE_WITH_KEY" = "201"
+          echo "POST /tasks with secret key returned 201 as expected"
+          docker ps --filter name=task-api-production
+          echo "PRODUCTION SMOKE TESTS PASSED"
+
+      - name: Stop production container
+        if: always()
+        run: docker rm -f task-api-production || true
