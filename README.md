@@ -44,4 +44,3 @@ Environment variables:
 
 ## Roadmap
 
-- Next: add labels, due dates and reminders to the Task API (v2).
