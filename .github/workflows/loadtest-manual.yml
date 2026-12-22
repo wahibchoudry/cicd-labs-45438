@@ -1,0 +1,79 @@
+name: Manual load test suite
+
+on:
+  workflow_dispatch:
+    inputs:
+      seed_tasks:
+        description: "Number of seeded tasks in the container"
+        required: false
+        default: "250"
+      include_soak:
+        description: "Run the 4-minute soak test"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  load-test-suite:
+    name: full load test suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BASE_URL: http://127.0.0.1:8000
+      SEED_TASKS: ${{ inputs.seed_tasks }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Install k6
+        uses: grafana/setup-k6-action@v1
+
+      - name: Build Docker image
+        run: docker build -t task-api:loadtest --build-arg APP_VERSION=${GITHUB_SHA} .
+
+      - name: Start container with seeded tasks
+        run: |
+          docker run -d --name task-api-loadtest -p 8000:8000 -e SEED_TASKS=${SEED_TASKS} task-api:loadtest
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health; then echo; break; fi
+            sleep 1
+          done
+
+      - name: "Baseline: 5 VUs for 30s"
+        run: |
+          mkdir -p loadtest-results
+          k6 run --summary-export=loadtest-results/baseline-5vu.json -e VUS=5 -e DURATION=30s -e GOALS=0 loadtest/k6.js
+
+      - name: "Stress: step up virtual users 10, 25, 50, 100"
+        run: |
+          for vus in 10 25 50 100; do
+            k6 run --summary-export=loadtest-results/stress-${vus}vu.json -e VUS=${vus} -e DURATION=15s -e GOALS=0 loadtest/k6.js || true
+          done
+
+      - name: "Spike: 5 to 60 VUs and back"
+        run: k6 run --summary-export=loadtest-results/spike.json loadtest/spike.js || true
+
+      - name: "Soak: 10 VUs for 4 minutes"
+        if: ${{ inputs.include_soak }}
+        run: |
+          k6 run --summary-export=loadtest-results/soak-10vu-4m.json -e VUS=10 -e DURATION=4m -e GOALS=0 loadtest/k6.js || true
+
+      - name: Print summary table
+        if: always()
+        run: python loadtest/summarize.py loadtest-results
+
+      - name: Upload load test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: loadtest-manual-results
+          path: loadtest-results/*.json
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Stop container
+        if: always()
+        run: docker rm -f task-api-loadtest || true
