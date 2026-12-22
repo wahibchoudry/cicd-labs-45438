@@ -11,7 +11,7 @@ Development CI/CD Labs (GitHub Actions)**.
 |---|---|---|
 | GET | `/health` | Health probe; reports environment name and whether an API key is configured |
 | GET | `/version` | Version of the running image |
-| GET | `/tasks` | List all tasks |
+| GET | `/tasks` | List all tasks (optional `?priority=low\|medium\|high` filter) |
 | POST | `/tasks` | Create a task (`title` required; optional `priority`: low/medium/high; optional `done`) |
 | GET | `/tasks/<id>` | Get one task |
 | PATCH | `/tasks/<id>` | Update title, priority or done |
