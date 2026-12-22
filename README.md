@@ -62,6 +62,31 @@ docker pull ghcr.io/wahibchoudry/cicd-labs-45438:latest
 docker run --rm -p 8000:8000 ghcr.io/wahibchoudry/cicd-labs-45438:latest
 ```
 
+## Load testing
+
+Load tests are written with [k6](https://k6.io/) and live in `loadtest/`:
+
+- `loadtest/k6.js` — mixed workload calling `/health`, `/tasks`, `/tasks/search` and
+  `/tasks/stats`. Configured with `VUS`, `DURATION` and `GOALS` environment variables.
+- `loadtest/spike.js` — sudden jump from 5 to 60 virtual users and back.
+- `loadtest/summarize.py` — turns k6 summary JSON files into a table.
+
+Performance goals (enforced as k6 thresholds in `loadtest/k6.js`, so the pipeline fails
+when they are missed):
+
+- 95% of requests finish in under 500 ms (`p(95) < 500`)
+- error rate below 1% (`http_req_failed rate < 0.01`)
+- at least 99% of checks pass (`checks rate > 0.99`)
+
+The `load-test` job in CI builds the Docker image, starts it with `SEED_TASKS=250`, waits
+for `/health`, runs a short 30-second load test (`VUS=10`), uploads the k6 summary as the
+`loadtest-results` artifact and fails the pipeline if a goal is missed.
+
+`.github/workflows/loadtest-manual.yml` is a manual (`workflow_dispatch`) heavy suite that
+runs the 30-second baseline, stepped stress test (10/25/50/100 VUs), spike test and a
+4-minute soak test against the Docker container. It is not triggered automatically because
+heavy load tests should not run on every push.
+
 ## Tests and code quality
 
 ```bash
