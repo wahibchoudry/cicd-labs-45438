@@ -85,3 +85,49 @@ jobs:
               root = ET.parse(path).getroot()
               print(path, "line-rate=", root.attrib.get("line-rate"))
           PY
+
+  docker-build:
+    name: docker build and smoke test
+    needs: [lint, test]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Build Docker image
+        run: docker build -t task-api:ci --build-arg APP_VERSION=${GITHUB_SHA} .
+
+      - name: Start container and run smoke test
+        run: |
+          set -euo pipefail
+          docker run -d --name task-api-ci -p 8000:8000 task-api:ci
+          for i in $(seq 1 20); do
+            if curl -fsS http://127.0.0.1:8000/health > health.json; then break; fi
+            sleep 1
+          done
+          cat health.json
+          grep -q '"status":"ok"' health.json
+          curl -fsS http://127.0.0.1:8000/version
+          echo
+          curl -fsS http://127.0.0.1:8000/tasks
+          echo
+          echo "--- docker ps ---"
+          docker ps
+          echo "--- docker images ---"
+          docker images task-api
+          echo "--- docker logs ---"
+          docker logs task-api-ci
+          echo "--- docker exec id ---"
+          docker exec task-api-ci id
+          docker exec task-api-ci python -c "import os; print('uid inside container:', os.getuid())"
+
+      - name: Rebuild after a source change to show cached layers
+        run: |
+          echo "# cache demo $(date +%s)" >> app.py
+          docker build --progress=plain -t task-api:ci-rebuild --build-arg APP_VERSION=${GITHUB_SHA} . > build2.log 2>&1
+          grep -E "CACHED|COPY app.py|pip install|exporting to image" build2.log || true
+          echo "CACHED lines: $(grep -c CACHED build2.log || true)"
+
+      - name: Stop container
+        if: always()
+        run: docker rm -f task-api-ci || true
