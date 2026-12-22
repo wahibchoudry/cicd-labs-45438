@@ -43,4 +43,4 @@ Environment variables:
 | `SEED_TASKS` | `0` | Number of sample tasks created at startup (used by load tests) |
 
 ## Roadmap
-
+- Next: add labels, due dates and reminders to the Task API.
