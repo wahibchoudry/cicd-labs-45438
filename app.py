@@ -1,4 +1,4 @@
-﻿"""Task API â€” a small Flask service used for the CI/CD labs.
+"""Task API — a small Flask service used for the CI/CD labs.
 
 Endpoints
 ---------
