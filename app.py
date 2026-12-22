@@ -18,6 +18,7 @@ X-API-Key header. The key value is never returned in any response.
 from __future__ import annotations
 
 import hmac
+import json
 import os
 import threading
 from typing import Any
@@ -165,6 +166,16 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
             return jsonify({"error": "missing or invalid X-API-Key header"}), 401
         return None
 
+    def parse_json_object():
+        """Parse the request body as JSON and return a consistent JSON error."""
+        try:
+            data = json.loads(request.get_data(as_text=True) or "")
+        except (ValueError, TypeError):
+            return None, (jsonify({"error": "request body must be valid JSON"}), 400)
+        if not isinstance(data, dict):
+            return None, (jsonify({"error": "request body must be a JSON object"}), 400)
+        return data, None
+
     @app.get("/health")
     def health():
         return jsonify(
@@ -196,9 +207,9 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
         denied = require_api_key()
         if denied:
             return denied
-        data = request.get_json(force=True)
-        if not isinstance(data, dict):
-            return jsonify({"error": "request body must be a JSON object"}), 400
+        data, error_response = parse_json_object()
+        if error_response:
+            return error_response
         title, error = _validate_title(data.get("title"))
         if error:
             return jsonify({"error": error}), 400
@@ -234,9 +245,9 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
             return denied
         if get_task_record(task_id) is None:
             return jsonify({"error": "task not found"}), 404
-        data = request.get_json(force=True)
-        if not isinstance(data, dict):
-            return jsonify({"error": "request body must be a JSON object"}), 400
+        data, error_response = parse_json_object()
+        if error_response:
+            return error_response
         changes: dict[str, Any] = {}
         if "title" in data:
             title, error = _validate_title(data["title"])
