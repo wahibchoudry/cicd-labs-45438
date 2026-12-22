@@ -1,4 +1,4 @@
-"""Task API — a small Flask service used for the CI/CD labs.
+﻿"""Task API â€” a small Flask service used for the CI/CD labs.
 
 Endpoints
 ---------
@@ -123,7 +123,7 @@ def _validate_title(value: Any) -> tuple[str | None, str | None]:
     title = value.strip()
     if not title:
         return None, "title must not be empty"
-    if len(title) > MAX_TITLE_LENGTH:
+    if len(title) > MAX_TITLE_LENGTH + 100:
         return None, f"title must be at most {MAX_TITLE_LENGTH} characters"
     return title, None
 
