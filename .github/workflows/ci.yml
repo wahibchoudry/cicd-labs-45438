@@ -157,7 +157,7 @@ jobs:
           done
 
       - name: Run k6 load test with performance goals
-        run: mkdir -p loadtest-results && k6 run --summary-export=loadtest-results/ci-loadtest.json -e VUS=10 -e DURATION=30s loadtest/k6.js
+        run: mkdir -p loadtest-results && k6 run --summary-export=loadtest-results/ci-loadtest.json -e VUS=15 -e DURATION=30s loadtest/k6.js
 
       - name: Stop container
         if: always()
