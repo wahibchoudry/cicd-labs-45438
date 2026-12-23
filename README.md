@@ -15,6 +15,7 @@ Development CI/CD Labs (GitHub Actions)**.
 | POST | `/tasks` | Create a task (`title` required; optional `priority`: low/medium/high; optional `done`) |
 | GET | `/tasks/<id>` | Get one task |
 | PATCH | `/tasks/<id>` | Update title, priority or done |
+| POST | `/tasks/<id>/toggle` | Flip a task's `done` flag (returns the updated task) |
 | DELETE | `/tasks/<id>` | Delete a task |
 | GET | `/tasks/search?q=...` | Case-insensitive title search |
 | GET | `/tasks/stats` | Aggregate statistics |
@@ -126,13 +127,20 @@ pytest
 [![CI](https://github.com/wahibchoudry/cicd-labs-45438/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/wahibchoudry/cicd-labs-45438/actions/workflows/ci.yml)
 
 The CI workflow in `.github/workflows/ci.yml` runs on every push to `main` and every pull
-request targeting `main`. It has three jobs:
+request targeting `main`. Its jobs are:
 
 - `lint` — ruff lint and formatting check on Python 3.12.
 - `test (3.11)` and `test (3.12)` — a matrix that installs dependencies with pip caching and
   runs `pytest --cov=app --cov-fail-under=80`. Each job uploads its `coverage.xml` as an artifact.
 - `coverage summary` — runs only after all test jobs pass, downloads both coverage artifacts
   and prints the coverage rates.
+- `docker build and smoke test` — runs after lint and tests pass, builds the image, starts a
+  container, checks `/health`, `/version` and `/tasks`, inspects it with `docker ps/images/logs/exec`,
+  verifies the non-root user, and rebuilds after a source change to show cached layers.
+- `load test (k6)` — builds and starts the container with `SEED_TASKS=250`, then runs
+  `loadtest/k6.js` for 30 seconds with 15 virtual users; fails if p95 ≥ 500 ms, error rate
+  ≥ 1% or checks ≤ 99%, and uploads `loadtest-results` as an artifact.
+- `dependency audit (pip-audit)` — checks `requirements.txt` for known vulnerable packages.
 
 ## Roadmap
 - Next: add labels, due dates and reminders to the Task API.
