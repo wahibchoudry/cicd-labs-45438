@@ -250,6 +250,39 @@ def test_patch_task_json_array_rejected(client):
 
 
 # ---------------------------------------------------------------------------
+# Toggle
+# ---------------------------------------------------------------------------
+
+
+def test_toggle_flips_done_flag_both_ways(client):
+    task_id = make_task(client, done=False).get_json()["id"]
+    first = client.post(f"/tasks/{task_id}/toggle")
+    assert first.status_code == 200
+    assert first.get_json()["done"] is True
+    second = client.post(f"/tasks/{task_id}/toggle")
+    assert second.status_code == 200
+    assert second.get_json()["done"] is False
+    assert client.get(f"/tasks/{task_id}").get_json()["done"] is False
+
+
+def test_toggle_missing_task_returns_404(client):
+    res = client.post("/tasks/424242/toggle")
+    assert res.status_code == 404
+    assert res.get_json() == {"error": "task not found"}
+
+
+def test_toggle_requires_api_key_when_configured(secured_client):
+    headers = {"X-API-Key": "test-secret-key"}
+    task_id = secured_client.post(
+        "/tasks", json={"title": "Protected"}, headers=headers
+    ).get_json()["id"]
+    assert secured_client.post(f"/tasks/{task_id}/toggle").status_code == 401
+    res = secured_client.post(f"/tasks/{task_id}/toggle", headers=headers)
+    assert res.status_code == 200
+    assert res.get_json()["done"] is True
+
+
+# ---------------------------------------------------------------------------
 # Delete
 # ---------------------------------------------------------------------------
 

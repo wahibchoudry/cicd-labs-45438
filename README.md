@@ -15,6 +15,7 @@ Development CI/CD Labs (GitHub Actions)**.
 | POST | `/tasks` | Create a task (`title` required; optional `priority`: low/medium/high; optional `done`) |
 | GET | `/tasks/<id>` | Get one task |
 | PATCH | `/tasks/<id>` | Update title, priority or done |
+| POST | `/tasks/<id>/toggle` | Flip a task's `done` flag (returns the updated task) |
 | DELETE | `/tasks/<id>` | Delete a task |
 | GET | `/tasks/search?q=...` | Case-insensitive title search |
 | GET | `/tasks/stats` | Aggregate statistics |

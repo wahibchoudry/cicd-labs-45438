@@ -277,6 +277,19 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
             return jsonify({"error": "task not found"}), 404
         return jsonify(task)
 
+    @app.post("/tasks/<int:task_id>/toggle")
+    def toggle_task(task_id: int):
+        denied = require_api_key()
+        if denied:
+            return denied
+        existing = get_task_record(task_id)
+        if existing is None:
+            return jsonify({"error": "task not found"}), 404
+        task = update_task_record(task_id, {"done": not existing["done"]})
+        if task is None:
+            return jsonify({"error": "task not found"}), 404
+        return jsonify(task)
+
     @app.delete("/tasks/<int:task_id>")
     def delete_task(task_id: int):
         denied = require_api_key()
