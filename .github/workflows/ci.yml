@@ -131,3 +131,43 @@ jobs:
       - name: Stop container
         if: always()
         run: docker rm -f task-api-ci || true
+
+  load-test:
+    name: load test (k6)
+    needs: [lint, test]
+    runs-on: ubuntu-latest
+    env:
+      BASE_URL: http://127.0.0.1:8000
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Install k6
+        uses: grafana/setup-k6-action@v1
+
+      - name: Build Docker image
+        run: docker build -t task-api:loadtest --build-arg APP_VERSION=${GITHUB_SHA} .
+
+      - name: Start container with seeded tasks
+        run: |
+          docker run -d --name task-api-loadtest -p 8000:8000 -e SEED_TASKS=250 task-api:loadtest
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/health; then echo; break; fi
+            sleep 1
+          done
+
+      - name: Run k6 load test with performance goals
+        run: mkdir -p loadtest-results && k6 run --summary-export=loadtest-results/ci-loadtest.json -e VUS=10 -e DURATION=30s loadtest/k6.js
+
+      - name: Stop container
+        if: always()
+        run: docker rm -f task-api-loadtest || true
+
+      - name: Upload load test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: loadtest-results
+          path: loadtest-results/*.json
+          if-no-files-found: warn
+          retention-days: 7
