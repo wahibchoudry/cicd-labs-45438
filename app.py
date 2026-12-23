@@ -92,10 +92,16 @@ def delete_task_record(task_id: int) -> bool:
 
 
 def _weighted_score(task: dict[str, Any]) -> int:
-    """Deliberately expensive scoring loop (the performance problem in Lab 5)."""
+    """Weighted task score, computed in O(1) instead of looping 6000 times.
+
+    The term (i * weight + task_id) % 17 repeats every 17 iterations because
+    weight is 1, 2 or 3 — none shares a factor with the prime 17. Each block of
+    17 therefore visits every residue 0..16 once and sums to 136.
+    """
     weight = {"high": 3, "medium": 2, "low": 1}[task["priority"]]
-    acc = 0
-    for i in range(WEIGHT_ITERATIONS):
+    full_blocks, remainder = divmod(WEIGHT_ITERATIONS, 17)
+    acc = full_blocks * 136
+    for i in range(remainder):
         acc += (i * weight + task["id"]) % 17
     return acc % 1000
 

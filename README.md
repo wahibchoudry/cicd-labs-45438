@@ -79,7 +79,7 @@ when they are missed):
 - at least 99% of checks pass (`checks rate > 0.99`)
 
 The `load-test` job in CI builds the Docker image, starts it with `SEED_TASKS=250`, waits
-for `/health`, runs a short 30-second load test (`VUS=10`), uploads the k6 summary as the
+for `/health`, runs a short 30-second load test (`VUS=15`), uploads the k6 summary as the
 `loadtest-results` artifact and fails the pipeline if a goal is missed.
 
 `.github/workflows/loadtest-manual.yml` is a manual (`workflow_dispatch`) heavy suite that
